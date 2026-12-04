@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base target="_top">
+  <title>Calendari d'activitats · Fundació El Círcol de Reus</title>
+  <style>
+    :root {
+      --vermell: #b1040e;
+      --vermell-fosc: #7d0309;
+      --negre: #111;
+      --gris-linia: #ddd;
+      --gris-avui: #dedede;
+      --text: #333;
+      --hora-px: 48px;              /* alçada d'una hora a les vistes Setmana / Dia */
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text); background: #fff; }
+    .cal { max-width: 1100px; margin: 0 auto; padding: 24px 16px 40px; }
+
+    /* ---------- Barra superior ---------- */
+    .barra { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-bottom: 28px; }
+    .nav, .vistes { display: flex; gap: 6px; flex-wrap: wrap; }
+    .vistes { justify-content: flex-end; }
+    .btn { border: 0; border-radius: 3px; cursor: pointer; font: inherit; font-size: 14px; padding: 7px 10px; line-height: 1.2; }
+    .btn-negre { background: var(--negre); color: #fff; min-width: 38px; }
+    .btn-negre:disabled { opacity: .55; cursor: default; }
+    .btn-vermell { background: var(--vermell); color: #fff; }
+    .btn-vermell.actiu { background: var(--vermell-fosc); box-shadow: inset 0 2px 4px rgba(0,0,0,.3); }
+    .btn:focus-visible { outline: 2px solid var(--vermell); outline-offset: 2px; }
+    .titol { margin: 0; text-align: center; color: var(--vermell); text-transform: uppercase; font-size: 24px; font-weight: 700; }
+
+    /* ---------- Capçalera de dies ---------- */
+    .cap-dies { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--vermell); color: #fff; margin-bottom: 28px; }
+    .cap-dies div { padding: 12px 4px; text-align: center; font-weight: 700; font-size: 14px; text-transform: uppercase; border-left: 1px solid rgba(255,255,255,.35); }
+    .cap-dies div:first-child { border-left: 0; }
+
+    /* ---------- Vista Mes ---------- */
+    .mes { border-top: 1px solid var(--gris-linia); border-left: 1px solid var(--gris-linia); }
+    .setmana-fila { position: relative; min-height: 118px; }
+    .fons { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+    .fons div { border-right: 1px solid var(--gris-linia); border-bottom: 1px solid var(--gris-linia); }
+    .fons .avui { background: var(--gris-avui); }
+    .davant { position: relative; display: grid; align-items: start; grid-template-columns: repeat(7, 1fr); grid-auto-rows: auto; row-gap: 4px; padding-bottom: 8px; }
+    .num { padding: 8px 10px 4px; font-size: 22px; font-weight: 300; color: #555; }
+    .num.fora { opacity: .3; }
+    .num a { color: inherit; text-decoration: none; cursor: pointer; }
+
+    .ev { background: var(--vermell); color: #fff; border-radius: 3px; padding: 4px 6px; font-size: 12px; line-height: 1.35;
+          cursor: pointer; margin: 0 6px; overflow: hidden; border: 0; text-align: left; font-family: inherit; }
+    .ev:hover { background: var(--vermell-fosc); }
+    .ev .h { display: block; font-weight: 400; }
+    .ev .t { display: block; font-weight: 700; }
+    .ev.cont-esq { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .ev.cont-dre { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .ev.barra-dia .h, .ev.barra-dia .t { display: inline; }
+
+    /* ---------- Vistes Setmana / Dia ---------- */
+    .graella { border: 1px solid var(--gris-linia); }
+    .graella-cap, .graella-tot, .graella-cos { display: grid; }
+    .graella-cap div { padding: 10px 4px; text-align: center; font-weight: 700; font-size: 14px; background: var(--vermell); color: #fff; text-transform: uppercase; }
+    .graella-cap .avui { background: var(--vermell-fosc); }
+    .graella-tot { border-bottom: 2px solid var(--gris-linia); min-height: 34px; position: relative; }
+    .graella-tot .etiq, .hores div { font-size: 11px; color: #777; text-align: right; padding: 4px 6px 0 0; }
+    .graella-tot .lanes { display: grid; row-gap: 3px; padding: 4px 0; }
+    .graella-cos { position: relative; }
+    .hores div { height: var(--hora-px); border-top: 1px solid var(--gris-linia); }
+    .columna { position: relative; border-left: 1px solid var(--gris-linia);
+               background-image: repeating-linear-gradient(to bottom, var(--gris-linia) 0 1px, transparent 1px var(--hora-px)); }
+    .columna.avui { background-color: #f4f4f4; }
+    .columna .ev { position: absolute; margin: 0; left: 2px; right: 2px; }
+    .ara { position: absolute; left: 0; right: 0; height: 2px; background: #1a73e8; z-index: 2; }
+    .ara::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #1a73e8; }
+
+    /* ---------- Vista Agenda ---------- */
+    .agenda { border: 1px solid var(--gris-linia); }
+    .ag-dia { background: #f3f3f3; padding: 10px 14px; font-weight: 700; display: flex; justify-content: space-between; border-top: 1px solid var(--gris-linia); }
+    .ag-dia:first-child { border-top: 0; }
+    .ag-dia.avui { background: var(--gris-avui); }
+    .ag-item { display: grid; grid-template-columns: 150px 14px 1fr; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #eee; cursor: pointer; }
+    .ag-item:hover { background: #fafafa; }
+    .ag-item .punt { width: 10px; height: 10px; border-radius: 50%; background: var(--vermell); }
+    .ag-item .hora { font-size: 13px; color: #555; }
+    .ag-item .nom { font-weight: 600; }
+    .buit { padding: 30px; text-align: center; color: #777; }
+
+    /* ---------- Fitxa (modal) ---------- */
+    .modal-fons { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-fons.obert { display: flex; }
+    .modal { background: #fff; border-radius: 8px; max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+    .modal img { width: 100%; display: block; border-radius: 8px 8px 0 0; }
+    .modal .cos { padding: 18px 22px 22px; }
+    .modal h3 { margin: 0 0 10px; color: var(--vermell); font-size: 20px; }
+    .modal .meta { font-size: 14px; color: #555; margin: 4px 0; }
+    .modal .desc { white-space: pre-line; margin-top: 14px; line-height: 1.5; font-size: 15px; }
+    .modal .accions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+    .modal .accions a { text-decoration: none; }
+    .tancar { float: right; background: none; border: 0; font-size: 26px; line-height: 1; cursor: pointer; color: #777; }
+
+    .estat { padding: 40px; text-align: center; color: #777; }
+    .estat.error { color: var(--vermell); }
+
+    /* ---------- Mòbil ---------- */
+    @media (max-width: 700px) {
+      .barra { grid-template-columns: 1fr; }
+      .titol { order: -1; font-size: 20px; }
+      .nav, .vistes { justify-content: center; }
+      .cap-dies { margin-bottom: 0; }
+      .cap-dies div { font-size: 11px; padding: 8px 0; }
+      .setmana-fila { min-height: 76px; }
+      .num { font-size: 15px; padding: 4px; }
+      .ev { font-size: 10px; padding: 2px 3px; margin: 0 2px; }
+      .ev .h { display: none; }
+      .ag-item { grid-template-columns: 90px 10px 1fr; padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cal">
+    <div class="barra">
+      <div class="nav">
+        <button class="btn btn-negre" id="ant" aria-label="Anterior">&#10094;</button>
+        <button class="btn btn-negre" id="seg" aria-label="Següent">&#10095;</button>
+        <button class="btn btn-negre" id="avui">Avui</button>
+      </div>
+      <h2 class="titol" id="titol"></h2>
+      <div class="vistes">
+        <button class="btn btn-vermell" data-vista="mes">Mes</button>
+        <button class="btn btn-vermell" data-vista="setmana">Setmana</button>
+        <button class="btn btn-vermell" data-vista="dia">Dia</button>
+        <button class="btn btn-vermell" data-vista="agenda">Agenda</button>
+      </div>
+    </div>
+    <div id="vista"><div class="estat">Carregant activitats…</div></div>
+  </div>
+
+  <div class="modal-fons" id="modal" role="dialog" aria-modal="true">
+    <div class="modal" id="modal-contingut"></div>
+  </div>
+
+<script>
+/* =====================================================================
+   CONFIGURACIÓ
+   ===================================================================== */
+const CONFIG = {
+  // Feed de l'app. Funciona tant amb ?accio=rss com amb ?accio=json
+  // (el JSON porta més informació: "tot el dia", ponent, lloc, inscripció...)
+  FEED_URL: 'https://script.google.com/macros/s/AKfycbxs7bECiyrIaUlhQEcpsPBtYotdHGQDSeFQ8-t0Xev7-kaADZT3xFDgny6gOal-NU8d/exec?accio=rss',
+  ZONA: 'Europe/Madrid',
+  VISTA_INICIAL: 'mes',            // mes | setmana | dia | agenda
+  VISTA_MOBIL: 'agenda',           // vista inicial en pantalles estretes
+  HORA_INICI: 8,                   // franja visible a Setmana / Dia (s'amplia si cal)
+  HORA_FI: 22,
+};
+
+const DIES_CURTS = ['Dl.', 'Dt.', 'Dc.', 'Dj.', 'Dv.', 'Ds.', 'Dg.'];
+const DIES_LLARGS = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte', 'diumenge'];
+const MESOS = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
+
+/* =====================================================================
+   UTILITATS DE DATES (tot es calcula a la zona CONFIG.ZONA)
+   ===================================================================== */
+const pad = n => String(n).padStart(2, '0');
+const fmtParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: CONFIG.ZONA, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+function parts(d) {
+  const p = Object.fromEntries(fmtParts.formatToParts(d).map(x => [x.type, x.value]));
+  return { key: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+const keyADate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const dateAKey = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const sumaDies = (k, n) => { const d = keyADate(k); d.setUTCDate(d.getUTCDate() + n); return dateAKey(d); };
+const difDies = (a, b) => Math.round((keyADate(b) - keyADate(a)) / 864e5);
+const diaSetmana = k => (keyADate(k).getUTCDay() + 6) % 7;      // dilluns = 0
+const avuiKey = () => parts(new Date()).key;
+const hhmm = min => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+const deMes = m => (/^[aeiou]/i.test(MESOS[m]) ? "d'" : 'de ') + MESOS[m];
+function textDia(k, ambDiaSetmana = true) {
+  const d = keyADate(k);
+  const base = `${d.getUTCDate()} ${deMes(d.getUTCMonth())}`;
+  return ambDiaSetmana ? `${DIES_LLARGS[diaSetmana(k)]}, ${base}` : base;
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* =====================================================================
+   CÀRREGA DEL FEED (RSS o JSON)
+   ===================================================================== */
+async function carregarActivitats() {
+  const resp = await fetch(CONFIG.FEED_URL);
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const text = (await resp.text()).trim();
+  const crues = text.startsWith('{') ? deJSON(JSON.parse(text)) : deRSS(text);
+  return crues.map(normalitzar).filter(Boolean)
+    .sort((a, b) => a.ini - b.ini);
+}
+
+function deJSON(dades) {
+  return (dades.activitats || []).map(a => ({
+    id: a.id, titol: a.titol, inici: a.inici, fi: a.fi, totElDia: a.teHora === false,
+    descripcio: a.descripcio, cartell: a.cartell, url: a.url,
+    lloc: a.lloc, ponent: a.ponent, categoria: a.categoria, inscripcio: a.inscripcio
+  }));
+}
+
+function deRSS(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('El feed RSS no és vàlid');
+  return [...doc.getElementsByTagName('item')].map(it => {
+    const g = nom => { const e = it.getElementsByTagName(nom)[0]; return e ? e.textContent.trim() : ''; };
+    const media = it.getElementsByTagName('media:content')[0] || it.getElementsByTagName('enclosure')[0];
+    const resum = g('description');
+
+    // Text de la descripció: paràgrafs de content:encoded, sense la data, la imatge ni l'enllaç
+    let descripcio = '';
+    const html = g('content:encoded');
+    if (html) {
+      const tmp = new DOMParser().parseFromString(html, 'text/html');
+      descripcio = [...tmp.querySelectorAll('p')]
+        .filter(p => !p.querySelector('img, a') && !/^\s*Quan\s*:/i.test(p.textContent))
+        .map(p => p.textContent.trim()).filter(Boolean).join('\n\n');
+    }
+    const inici = g('ev:startdate') || new Date(g('pubDate')).toISOString();
+    return {
+      id: g('guid'), titol: g('title'), inici, fi: g('ev:enddate'),
+      // si el text de la data no porta "a les", és un acte de tot el dia
+      totElDia: !/a les/i.test(resum.split('. ')[0]),
+      descripcio, cartell: media ? media.getAttribute('url') : '', url: g('link')
+    };
+  });
+}
+
+function normalitzar(e) {
+  const ini = new Date(e.inici);
+  if (isNaN(ini)) return null;
+  let fi = e.fi ? new Date(e.fi) : new Date(ini.getTime() + 3600e3);
+  if (isNaN(fi) || fi < ini) fi = new Date(ini.getTime() + 3600e3);
+
+  const ev = { ...e, ini, fi };
+  if (e.totElDia) {
+    ev.startKey = String(e.inici).slice(0, 10);
+    ev.endKey = e.fi ? String(e.fi).slice(0, 10) : ev.startKey;
+    if (ev.endKey > ev.startKey && /T00:00/.test(e.fi)) ev.endKey = sumaDies(ev.endKey, -1);
+    if (ev.endKey < ev.startKey) ev.endKey = ev.startKey;
+  } else {
+    const p1 = parts(ini), p2 = parts(fi);
+    ev.startKey = p1.key; ev.endKey = p2.key;
+    ev.minIni = p1.min; ev.minFi = p2.min;
+    if (p2.min === 0 && ev.endKey > ev.startKey) { ev.endKey = sumaDies(ev.endKey, -1); ev.minFi = 24 * 60; }
+    ev.textHora = `${hhmm(p1.min)} - ${hhmm(p2.min)}`;
+  }
+  ev.multiDia = ev.endKey > ev.startKey;
+  return ev;
+}
+
+/* =====================================================================
+   ESTAT I NAVEGACIÓ
+   ===================================================================== */
+let ACTIVITATS = [];
+let vista = window.matchMedia('(max-width: 700px)').matches ? CONFIG.VISTA_MOBIL : CONFIG.VISTA_INICIAL;
+let cursor = avuiKey();
+const $ = id => document.getElementById(id);
+
+function moure(pas) {
+  if (vista === 'mes' || vista === 'agenda') {
+    const d = keyADate(cursor); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + pas); cursor = dateAKey(d);
+  } else {
+    cursor = sumaDies(cursor, pas * (vista === 'setmana' ? 7 : 1));
+  }
+  pintar();
+}
+
+$('ant').onclick = () => moure(-1);
+$('seg').onclick = () => moure(1);
+$('avui').onclick = () => { cursor = avuiKey(); pintar(); };
+document.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { vista = b.dataset.vista; pintar(); });
+
+const enRang = (e, a, b) => e.startKey <= b && e.endKey >= a;
+
+/* =====================================================================
+   PINTAT
+   ===================================================================== */
+function pintar() {
+  document.querySelectorAll('[data-vista]').forEach(b => b.classList.toggle('actiu', b.dataset.vista === vista));
+  const fns = { mes: pintarMes, setmana: () => pintarGraella(7), dia: () => pintarGraella(1), agenda: pintarAgenda };
+  const { titol, html, avuiVisible } = fns[vista]();
+  $('titol').textContent = titol;
+  $('vista').innerHTML = html;
+  $('avui').disabled = avuiVisible;
+  $('vista').querySelectorAll('[data-ev]').forEach(el => el.onclick = () => obrirFitxa(ACTIVITATS[el.dataset.ev]));
+  $('vista').querySelectorAll('[data-dia]').forEach(el => el.onclick = ev => { ev.preventDefault(); cursor = el.dataset.dia; vista = 'dia'; pintar(); });
+}
+
+/* Distribueix franges [c0..c1] en carrils perquè no se solapin */
+function assignarCarrils(segs) {
+  const carrils = [];
+  segs.forEach(s => {
+    let l = 0;
+    while (carrils[l] && carrils[l].some(o => !(s.c1 < o.c0 || s.c0 > o.c1))) l++;
+    (carrils[l] = carrils[l] || []).push(s);
+    s.carril = l;
+  });
+  return carrils.length;
+}
+
+function segmentsDe(dia0, nDies) {
+  const diaN = sumaDies(dia0, nDies - 1);
+  return ACTIVITATS.map((e, i) => ({ e, i }))
+    .filter(x => enRang(x.e, dia0, diaN))
+    .sort((a, b) => (a.e.startKey < b.e.startKey ? -1 : a.e.startKey > b.e.startKey ? 1 : 0)
+      || (difDies(b.e.startKey, b.e.endKey) - difDies(a.e.startKey, a.e.endKey)) || (a.e.ini - b.e.ini))
+    .map(x => ({
+      ...x,
+      c0: Math.max(0, difDies(dia0, x.e.startKey)),
+      c1: Math.min(nDies - 1, difDies(dia0, x.e.endKey)),
+      contEsq: x.e.startKey < dia0,
+      contDre: x.e.endKey > diaN
+    }));
+}
+
+function chip(s, extraClass = '') {
+  const e = s.e;
+  const cls = ['ev', extraClass, s.contEsq ? 'cont-esq' : '', s.contDre ? 'cont-dre' : '', e.multiDia ? 'barra-dia' : ''].join(' ');
+  const hora = e.textHora ? `<span class="h">${esc(e.textHora)}</span>${e.multiDia ? ' ' : ''}` : '';
+  return `<button class="${cls}" data-ev="${s.i}" title="${esc(e.titol)}">${hora}<span class="t">${esc(e.titol)}</span></button>`;
+}
+
+/* ---------- Mes ---------- */
+function pintarMes() {
+  const d = keyADate(cursor);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth();
+  const primer = `${y}-${pad(m + 1)}-01`;
+  const darrer = dateAKey(new Date(Date.UTC(y, m + 1, 0)));
+  const inici = sumaDies(primer, -diaSetmana(primer));
+  const fi = sumaDies(darrer, 6 - diaSetmana(darrer));
+  const avui = avuiKey();
+
+  let html = `<div class="cap-dies">${DIES_CURTS.map(x => `<div>${x}</div>`).join('')}</div><div class="mes">`;
+  for (let w = inici; w <= fi; w = sumaDies(w, 7)) {
+    const dies = [...Array(7)].map((_, i) => sumaDies(w, i));
+    const segs = segmentsDe(w, 7);
+    assignarCarrils(segs);
+    html += `<div class="setmana-fila">
+      <div class="fons">${dies.map(k => `<div class="${k === avui ? 'avui' : ''}"></div>`).join('')}</div>
+      <div class="davant">
+        ${dies.map((k, i) => `<div class="num ${keyADate(k).getUTCMonth() !== m ? 'fora' : ''}" style="grid-row:1;grid-column:${i + 1}">
+            <a href="#" data-dia="${k}">${keyADate(k).getUTCDate()}</a></div>`).join('')}
+        ${segs.map(s => `<div style="grid-row:${s.carril + 2};grid-column:${s.c0 + 1} / ${s.c1 + 2};display:grid">${chip(s)}</div>`).join('')}
+      </div></div>`;
+  }
+  html += '</div>';
+  return { titol: `${MESOS[m]} del ${y}`, html, avuiVisible: avui.slice(0, 7) === primer.slice(0, 7) };
+}
+
+/* ---------- Setmana i Dia ---------- */
+function pintarGraella(nDies) {
+  const dia0 = nDies === 7 ? sumaDies(cursor, -diaSetmana(cursor)) : cursor;
+  const dies = [...Array(nDies)].map((_, i) => sumaDies(dia0, i));
+  const avui = avuiKey();
+  const ample = nDies === 7 ? '56px repeat(7, 1fr)' : '56px 1fr';
+
+  // Actes de tot el dia o de diversos dies → franja superior
+  const segsTot = segmentsDe(dia0, nDies).filter(s => s.e.totElDia || s.e.multiDia);
+  const nCarrils = assignarCarrils(segsTot);
+
+  // Actes amb hora d'un sol dia → columnes horàries
+  const horaris = ACTIVITATS.map((e, i) => ({ e, i })).filter(x => !x.e.totElDia && !x.e.multiDia && dies.includes(x.e.startKey));
+  let h0 = CONFIG.HORA_INICI, h1 = CONFIG.HORA_FI;
+  horaris.forEach(x => { h0 = Math.min(h0, Math.floor(x.e.minIni / 60)); h1 = Math.max(h1, Math.ceil(x.e.minFi / 60)); });
+  const pxMin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hora-px')) / 60;
+
+  const columnes = dies.map(k => {
+    const delDia = horaris.filter(x => x.e.startKey === k).sort((a, b) => a.e.minIni - b.e.minIni);
+    // Actes simultanis: es reparteixen l'amplada
+    let grup = [], fiGrup = -1;
+    const tancar = () => { grup.forEach(x => x.n = grup.reduce((mx, y) => Math.max(mx, y.col + 1), 1)); grup = []; };
+    delDia.forEach(x => {
+      if (x.e.minIni >= fiGrup) { tancar(); fiGrup = -1; }
+      const ocupades = grup.filter(y => y.e.minFi > x.e.minIni).map(y => y.col);
+      x.col = 0; while (ocupades.includes(x.col)) x.col++;
+      grup.push(x); fiGrup = Math.max(fiGrup, x.e.minFi);
+    });
+    tancar();
+
+    const evs = delDia.map(x => {
+      const top = (x.e.minIni - h0 * 60) * pxMin;
+      const alt = Math.max(22, (x.e.minFi - x.e.minIni) * pxMin - 2);
+      const w = 100 / x.n;
+      return `<button class="ev" data-ev="${x.i}" title="${esc(x.e.titol)}"
+        style="top:${top}px;height:${alt}px;left:calc(${x.col * w}% + 2px);right:auto;width:calc(${w}% - 4px)">
+        <span class="h">${esc(x.e.textHora)}</span><span class="t">${esc(x.e.titol)}</span></button>`;
+    }).join('');
+
+    let ara = '';
+    if (k === avui) {
+      const m = parts(new Date()).min;
+      if (m >= h0 * 60 && m <= h1 * 60) ara = `<div class="ara" style="top:${(m - h0 * 60) * pxMin}px"></div>`;
+    }
+    return `<div class="columna ${k === avui ? 'avui' : ''}" style="height:${(h1 - h0) * 60 * pxMin}px">${evs}${ara}</div>`;
+  }).join('');
+
+  const html = `<div class="graella">
+    <div class="graella-cap" style="grid-template-columns:${ample}">
+      <div></div>${dies.map(k => `<div class="${k === avui ? 'avui' : ''}">${DIES_CURTS[diaSetmana(k)]} ${keyADate(k).getUTCDate()}/${keyADate(k).getUTCMonth() + 1}</div>`).join('')}
+    </div>
+    <div class="graella-tot" style="grid-template-columns:${ample}">
+      <div class="etiq">tot el dia</div>
+      <div class="lanes" style="grid-column:2 / -1;grid-template-columns:repeat(${nDies},1fr);grid-template-rows:repeat(${Math.max(nCarrils, 1)},auto)">
+        ${segsTot.map(s => `<div style="grid-row:${s.carril + 1};grid-column:${s.c0 + 1} / ${s.c1 + 2};display:grid">${chip(s)}</div>`).join('')}
+      </div>
+    </div>
+    <div class="graella-cos" style="grid-template-columns:${ample}">
+      <div class="hores">${[...Array(h1 - h0)].map((_, i) => `<div>${pad(h0 + i)}:00</div>`).join('')}</div>
+      ${columnes}
+    </div></div>`;
+
+  const dN = dies[dies.length - 1];
+  const a = keyADate(dia0), b = keyADate(dN);
+  let titol;
+  if (nDies === 1) titol = `${textDia(dia0)} del ${a.getUTCFullYear()}`;
+  else if (a.getUTCMonth() === b.getUTCMonth()) titol = `${a.getUTCDate()} – ${b.getUTCDate()} ${deMes(b.getUTCMonth())} del ${b.getUTCFullYear()}`;
+  else titol = `${textDia(dia0, false)} – ${textDia(dN, false)} del ${b.getUTCFullYear()}`;
+  return { titol, html, avuiVisible: dies.includes(avui) };
+}
+
+/* ---------- Agenda (llista del mes) ---------- */
+function pintarAgenda() {
+  const d = keyADate(cursor);
+  const y = d.getUTCFullYear(), m = d.getUTCMonth();
+  const primer = `${y}-${pad(m + 1)}-01`;
+  const darrer = dateAKey(new Date(Date.UTC(y, m + 1, 0)));
+  const avui = avuiKey();
+
+  // Cada acte surt una sola vegada: el dia que comença (o el dia 1 si ja havia començat)
+  const grups = {};
+  ACTIVITATS.forEach((e, i) => {
+    if (!enRang(e, primer, darrer)) return;
+    const k = e.startKey < primer ? primer : e.startKey;
+    (grups[k] = grups[k] || []).push(i);
+  });
+  const dies = Object.keys(grups).sort();
+
+  const html = !dies.length
+    ? `<div class="agenda"><div class="buit">No hi ha activitats aquest mes.</div></div>`
+    : `<div class="agenda">${dies.map(k => `
+        <div class="ag-dia ${k === avui ? 'avui' : ''}"><span>${textDia(k)}</span><span>${keyADate(k).getUTCDate()}/${keyADate(k).getUTCMonth() + 1}/${y}</span></div>
+        ${grups[k].map(i => {
+          const e = ACTIVITATS[i];
+          let quan = e.totElDia ? 'Tot el dia' : e.textHora;
+          if (e.multiDia) quan = `Fins al ${textDia(e.endKey, false)}` + (e.textHora ? ` · ${e.textHora}` : '');
+          return `<div class="ag-item" data-ev="${i}"><span class="hora">${esc(quan)}</span><span class="punt"></span><span class="nom">${esc(e.titol)}</span></div>`;
+        }).join('')}`).join('')}</div>`;
+  return { titol: `${MESOS[m]} del ${y}`, html, avuiVisible: avui.slice(0, 7) === primer.slice(0, 7) };
+}
+
+/* =====================================================================
+   FITXA DE L'ACTIVITAT
+   ===================================================================== */
+function textQuan(e) {
+  const any = keyADate(e.endKey).getUTCFullYear();
+  if (e.multiDia) return `Del ${textDia(e.startKey)} al ${textDia(e.endKey)} del ${any}` + (e.textHora ? ` · ${e.textHora}` : '');
+  return `${textDia(e.startKey)} del ${any} · ${e.totElDia ? 'tot el dia' : e.textHora}`;
+}
+
+function enllacGoogleCalendar(e) {
+  const f = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const dates = e.totElDia
+    ? `${e.startKey.replace(/-/g, '')}/${sumaDies(e.endKey, 1).replace(/-/g, '')}`
+    : `${f(e.ini)}/${f(e.fi)}`;
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: e.titol, dates, details: (e.descripcio || '') + (e.url ? '\n\n' + e.url : ''), location: e.lloc || '' });
+  return 'https://calendar.google.com/calendar/render?' + p.toString();
+}
+
+function obrirFitxa(e) {
+  if (!e) return;
+  const meta = [
+    `📅 ${esc(textQuan(e))}`,
+    e.lloc ? `📍 ${esc(e.lloc)}` : '',
+    e.ponent ? `🎤 ${esc(e.ponent)}` : '',
+    e.inscripcio ? `📝 Inscripció: ${esc(e.inscripcio)}` : ''
+  ].filter(Boolean).map(t => `<div class="meta">${t}</div>`).join('');
+
+  $('modal-contingut').innerHTML = `
+    ${e.cartell ? `<img src="${esc(e.cartell)}" alt="Cartell: ${esc(e.titol)}" loading="lazy">` : ''}
+    <div class="cos">
+      <button class="tancar" aria-label="Tancar">&times;</button>
+      <h3>${esc(e.titol)}</h3>
+      ${meta}
+      ${e.descripcio ? `<div class="desc">${esc(e.descripcio)}</div>` : ''}
+      <div class="accions">
+        ${e.url ? `<a class="btn btn-vermell" href="${esc(e.url)}" target="_blank" rel="noopener">Veure la fitxa</a>` : ''}
+        <a class="btn btn-negre" href="${esc(enllacGoogleCalendar(e))}" target="_blank" rel="noopener">Afegir al meu calendari</a>
+      </div>
+    </div>`;
+  $('modal').classList.add('obert');
+  $('modal-contingut').querySelector('.tancar').onclick = tancarFitxa;
+}
+function tancarFitxa() { $('modal').classList.remove('obert'); }
+$('modal').onclick = ev => { if (ev.target.id === 'modal') tancarFitxa(); };
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') tancarFitxa(); });
+
+/* =====================================================================
+   INICI
+   ===================================================================== */
+carregarActivitats()
+  .then(llista => { ACTIVITATS = llista; pintar(); })
+  .catch(err => {
+    console.error(err);
+    $('vista').innerHTML = `<div class="estat error">No s'han pogut carregar les activitats (${esc(err.message)}).</div>`;
+  });
+</script>
+</body>
+</html>
